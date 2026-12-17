@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Guess the Teacher: UET New Campus ChemE</title>
+<meta name="claude:search" content="An Akinator-style guessing game about Chemical Engineering faculty at UET New Campus (KSK). Think of a teacher, answer questions, and the game guesses who. It learns from your answers.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#e8eef0;--card:#fff;--ink:#14323b;--mute:#557079;--line:#14323b;--fill:#f2a900;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f2228;--card:#17313a;--ink:#e5f1f3;--mute:#9bb8c0;--line:#86aab3;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f2228;--card:#17313a;--ink:#e5f1f3;--mute:#9bb8c0;--line:#86aab3;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px}
+h1{font-size:1.6rem;margin:0 0 4px}
+p{color:var(--mute);margin:6px 0}
+.vessel{width:90px;height:120px;margin:18px auto;border:3px solid var(--line);border-radius:45px/26px;position:relative;overflow:hidden;background:var(--card)}
+.vessel i{position:absolute;inset:auto 0 0;background:var(--fill);transition:height .5s}
+.vessel b{position:absolute;inset:0;display:grid;place-items:center}
+#box{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:18px;text-align:center}
+h2{font-size:1.25rem;margin:4px 0 14px}
+button,input{font:inherit;width:100%;margin:5px 0;padding:11px;border:2px solid var(--line);border-radius:8px;background:none;color:var(--ink);box-sizing:border-box}
+button{cursor:pointer}button:hover,button:focus-visible{background:var(--fill);color:#14323b}
+</style></head><body><main>
+<h1>Guess the Teacher</h1>
+<p>Chemical Engineering, UET New Campus (KSK)</p>
+<div class="vessel" title="How sure the game is"><i id="lvl"></i><b id="pct"></b></div>
+<div id="box"></div>
+</main>
+<script>
+const Q={chair:"Is your teacher the current chairman?",prof:"Is your teacher a full Professor?",assoc:"Is your teacher an Associate Professor?",asst:"Is your teacher an Assistant Professor?",safety:"Do they work on process safety or risk?",sim:"Do they work on modelling and simulation?",poly:"Do they work on polymers or composites?",bio:"Do they work on biomass or biofuels?",energy:"Do they work on energy or environment?",germany:"Do they have a German “Dr.-Ing.” degree?",taught:"Have they taught you this year?",lab:"Have they run one of your labs?",fyp:"Do they supervise final-year projects in your batch?",slides:"Do they mostly teach with slides rather than the board?",strict:"Are they strict about attendance?"};
+// 1 = yes, 0 = no, missing = unknown (the game learns it)
+const base=[
+["Dr. Hamayoun Mahmood",{chair:1,assoc:1,prof:0,asst:0,poly:1,bio:1,germany:0}],
+["Dr. Muhammad Imran Rashid",{chair:0,assoc:1,prof:0,asst:0,safety:1,energy:1,germany:0}],
+["Dr. Zohaib Atiq Khan",{chair:0,asst:1,assoc:0,prof:0,sim:1,germany:0}],
+["Dr. Muhammad Sulaiman",{chair:0,asst:1,assoc:0,prof:0,poly:1,germany:0}],
+["Dr. Tanveer Iqbal",{chair:0,prof:1,assoc:0,asst:0,germany:0}],
+["Dr.-Ing. Saqib Javed",{chair:0,germany:1}],
+["Dr. Haris Mahmood Khan",{chair:0,bio:1,energy:1,germany:0}],
+["Dr. Fahad Ali Rabbani",{chair:0,germany:0}]];
+const KEY="ustad-v1";let saved={};
+try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const people=()=>{const m=new Map(base.map(([n,t])=>[n,{...t}]));for(const n in saved)m.set(n,{...m.get(n),...saved[n]});return [...m]};
+let ans,skip,out,history_;
+const $=id=>document.getElementById(id);
+function ranked(){const r=people().filter(([n])=>!out.has(n)).map(([n,t])=>{let s=1;for(const k in ans){const v=t[k];s*=v===undefined?.5:v===ans[k]?.95:.08}return{n,t,s}});const sum=r.reduce((a,b)=>a+b.s,0)||1;r.forEach(x=>x.s/=sum);return r.sort((a,b)=>b.s-a.s)}
+function nextQ(r){let best,score=0;for(const k in Q){if(k in ans||skip.has(k))continue;let y=0,n=0;r.forEach(x=>{const p=x.t[k]===undefined?.5:x.t[k];y+=x.s*p;n+=x.s*(1-p)});let v=Math.min(y,n);if(!r.some(x=>x.t[k]!==undefined))v*=.3;if(v>score){score=v;best=k}}return best}
+function ui(title,buttons,note){const b=$("box");b.innerHTML="";const h=document.createElement("h2");h.textContent=title;b.append(h);if(note){const p=document.createElement("p");p.textContent=note;b.append(p)}buttons.forEach(([t,f])=>{const e=document.createElement("button");e.textContent=t;e.onclick=f;b.append(e)});return b}
+function meter(v){$("lvl").style.height=v*100+"%";$("pct").textContent=v?Math.round(v*100)+"%":"?"}
+function start(){ans={};skip=new Set;out=new Set;history_=0;meter(0);ui("Think of a teacher from the department.",[["Start",step]])}
+function step(){const r=ranked();if(!r.length)return reveal();const k=nextQ(r);meter(r[0].s);
+if(!k||history_>=12||(r[0].s>.8&&history_>2))return guess(r[0]);
+const go=v=>{history_++;v===null?skip.add(k):ans[k]=v;step()};
+ui(Q[k],[["Yes",()=>go(1)],["No",()=>go(0)],["Don’t know",()=>go(null)]])}
+function guess(x){ui("Is it "+x.n+"?",[["Yes, correct",()=>{learn(x.n);ui("Got it. I’ll remember your answers.",[["Play again",start]])}],["No",()=>{out.add(x.n);out.size<3&&ranked().length?step():reveal()}]])}
+function reveal(){const b=ui("I give up. Who was it?",[]);const i=document.createElement("input");i.placeholder="Teacher’s name";i.setAttribute("list","names");const d=document.createElement("datalist");d.id="names";people().forEach(([n])=>d.append(new Option(n)));const s=document.createElement("button");s.textContent="Teach the game";s.onclick=()=>{const n=i.value.trim();if(!n)return i.focus();learn(n);start()};b.append(i,d,s)}
+function learn(n){const known=Object.fromEntries(base)[n]||{};const t={...saved[n]};for(const k in ans)if(!(k in known))t[k]=ans[k];saved[n]=t;try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}}
+start();
+</script></body></html>
